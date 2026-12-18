@@ -1,0 +1,63 @@
+# Pipeline configuration. Paths are relative to the repository root.
+seed = 2027
+
+[paths]
+imdb_npz    = "data/raw/imdb.npz"
+word_index  = "data/raw/imdb_word_index.json"
+series_csv  = "data/fred/IPG2211A2N.csv"   # committed FRED snapshot (see data/fred/README.md)
+cache_dir   = "models/cache"
+reports_dir = "reports"
+site_dir    = "docs"
+
+# ---- the lab's protocol ------------------------------------------------------
+
+[text]                      # Part 2: IMDB sentiment
+vocab_size = 5000
+maxlen     = 200
+val_size   = 0.2
+epochs     = 5
+batch_size = 128
+models     = ["rnn", "lstm", "lstm_l2"]   # Models A1, A2, A3
+
+[series]                    # Part 3: FRED IPG2211A2N, monthly electricity & gas output
+series_id      = "IPG2211A2N"
+start          = "1990-01-01"
+end            = "2023-12-01"
+look_back      = 12
+train_frac     = 0.64
+val_frac       = 0.80
+epochs         = 200
+batch_size     = 32
+models         = ["rnn", "lstm"]           # Models B1, B2
+arima_order    = [1, 1, 1]
+arima_seasonal = [0, 1, 1, 12]
+
+# ---- extensions ----------------------------------------------------------------
+
+[extended]
+text_models         = ["rnn_sigmoid"]      # extra networks on the same split
+text_seeds          = 5                    # every text network, seeds seed..seed+4
+l2_grid             = [0.0, 1e-4, 3e-4, 1e-3, 3e-3]
+l2_seeds            = 3
+text_long_epochs    = 15                   # learning curves past the lab's 5 epochs
+series_seeds        = 10                   # every series network
+
+[agent]                     # Part 5 (optional stage: `seqagents agent`, needs the [agent] extra)
+provider    = "google_genai"               # any LangChain init_chat_model provider
+model       = "gemini-3.8-flash"
+temperature = 0
+api_key_env = "GEMINI_API_KEY"
+
+# ---- smoke run (--quick): same study shape, tiny data and budgets -----------------
+
+[quick]
+text_n_train     = 2000
+text_n_val       = 500
+text_n_test      = 500
+text_epochs      = 1
+text_seeds       = 2
+l2_grid          = [0.0, 1e-3]
+l2_seeds         = 1
+text_long_epochs = 2
+series_epochs    = 5
+series_seeds     = 2

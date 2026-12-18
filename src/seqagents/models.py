@@ -105,6 +105,7 @@ def bow_features(x: np.ndarray, vocab_size: int = VOCAB_SIZE) -> sparse.csr_matr
     return m
 
 
-def fit_bow(x: np.ndarray, y: np.ndarray, seed: int, c: float = 1.0) -> LogisticRegression:
-    clf = LogisticRegression(C=c, max_iter=2000, random_state=seed)
+def fit_bow(x: np.ndarray, y: np.ndarray, seed: int) -> LogisticRegression:
+    """L2-regularized logistic regression with scikit-learn's default strength."""
+    clf = LogisticRegression(max_iter=2000, random_state=seed)
     return clf.fit(bow_features(x), y)
