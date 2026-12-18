@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "seqagents"
+version = "0.1.0"
+description = "RNNs vs LSTMs on movie reviews and electricity output, an ARIMA baseline, an order-shuffling test, and a LangChain agent that calls the trained models as tools."
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+authors = [{ name = "mauposad" }]
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "scikit-learn>=1.4",
+    "statsmodels>=0.14",
+    "tensorflow>=2.16",
+    "matplotlib>=3.8",
+    "jinja2>=3.1",
+]
+
+[project.scripts]
+seqagents = "seqagents.cli:main"
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.5"]
+agent = ["langchain>=1.0", "langchain-google-genai>=2.0"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+seqagents = ["pipeline/templates/*.j2"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
