@@ -27,7 +27,7 @@ jobs:
       - name: Install
         run: |
           uv venv --python 3.12
-          uv pip install -e ".[dev]"
+          uv pip install -e ".[dev,agent]"
       - name: Lint
         run: |
           uv run --no-sync ruff check src tests

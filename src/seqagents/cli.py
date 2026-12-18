@@ -4,6 +4,7 @@ seqagents                  # run every stage
 seqagents ingest train     # run selected stages
 seqagents all --quick      # smoke run: subsampled reviews, a few epochs
 seqagents train --cache-dir /content/drive/MyDrive/seqagents/cache   # resumable on Colab
+seqagents agent            # optional: LangChain agent (needs the [agent] extra + API key)
 """
 
 from __future__ import annotations

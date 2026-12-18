@@ -105,6 +105,15 @@ def test_pipeline_end_to_end(project, monkeypatch):
     for name in FIGURES:
         assert (root / "reports" / "figures" / f"{name}.png").stat().st_size > 0
 
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    cli.main(["agent", "-c", str(cfg_path)])
+    ag = json.loads((root / "reports" / "agent.json").read_text())
+    assert ag["meta"]["quick"] is True and ag["transcripts"] is None
+    assert "GEMINI_API_KEY" in ag["transcripts_skipped"]
+    assert ag["forecast"]["month"] == "2009-12"
+    assert ag["forecast"]["lstm"] == pytest.approx(s["next_month"]["lstm"], rel=1e-4)
+    assert all(0 <= row["fixed"]["p_positive"] <= 1 for row in ag["tool_checks"])
+
     # a second run is served from the cache and reproduces the same numbers
     cli.main(["train", "-c", str(cfg_path), "--quick"])
     again = json.loads((root / "reports" / "results.json").read_text())

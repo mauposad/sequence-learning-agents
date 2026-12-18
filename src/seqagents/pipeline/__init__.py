@@ -3,6 +3,7 @@
 ingest  -> data/raw/imdb.npz, data/raw/imdb_word_index.json
 eda     -> reports/eda.json, reports/figures/eda/*.png
 train   -> reports/results.json, reports/figures/*.png (fits cached in models/cache)
+agent   -> reports/agent.json (optional: LangChain agent over the cached models)
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ import time
 from collections.abc import Callable
 
 from ..config import PipelineConfig
-from . import eda, ingest, train
+from . import agent, eda, ingest, train
 
 log = logging.getLogger("seqagents")
 
@@ -23,7 +24,7 @@ STAGES: dict[str, Callable[..., object]] = {
 }
 
 #: stages that only run when named explicitly (optional dependencies)
-EXTRA_STAGES: dict[str, Callable[..., object]] = {}
+EXTRA_STAGES: dict[str, Callable[..., object]] = {"agent": agent.run}
 
 #: stages whose work depends on --quick
 QUICK_AWARE = {"train"}
