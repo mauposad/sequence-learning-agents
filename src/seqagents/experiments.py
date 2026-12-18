@@ -13,6 +13,7 @@ import hashlib
 import json
 import logging
 import time
+import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -39,9 +40,9 @@ class ModelSpec:
         return models.build(self.builder, **self.kwargs)
 
 
-def text_specs(maxlen: int = 200) -> dict[str, ModelSpec]:
+def text_specs(maxlen: int = 200, vocab_size: int = 5000) -> dict[str, ModelSpec]:
     """The lab's three review classifiers plus the RNN with its missing sigmoid restored."""
-    m = {"maxlen": maxlen}
+    m = {"maxlen": maxlen, "vocab_size": vocab_size}
     return {
         "rnn": ModelSpec("rnn", "A1 · SimpleRNN", "text", {"cell": "rnn", "sigmoid": False, **m}),
         "lstm": ModelSpec("lstm", "A2 · LSTM", "text", {"cell": "lstm", **m}),
@@ -58,10 +59,11 @@ def text_specs(maxlen: int = 200) -> dict[str, ModelSpec]:
     }
 
 
-def lstm_l2_spec(l2: float, maxlen: int = 200) -> ModelSpec:
+def lstm_l2_spec(l2: float, maxlen: int = 200, vocab_size: int = 5000) -> ModelSpec:
     """An LSTM for the L2 sweep. Its kwargs match ``lstm`` / ``lstm_l2`` for l2 = 0 / 1e-3,
     so those fits come from the cache."""
-    kwargs = {"cell": "lstm", "maxlen": maxlen} | ({"l2": l2} if l2 else {})
+    kwargs = {"cell": "lstm", "maxlen": maxlen, "vocab_size": vocab_size}
+    kwargs |= {"l2": l2} if l2 else {}
     return ModelSpec(f"lstm_l2_{l2:g}", f"LSTM, L2 = {l2:g}", "text", kwargs, extension=True)
 
 
@@ -210,7 +212,9 @@ def fit_keras(
 def load_model(spec: ModelSpec, weights: Path) -> keras.Model:
     """Rebuild ``spec`` and load weights a cached fit saved."""
     model = spec.build()
-    model.load_weights(weights)
+    with warnings.catch_warnings():  # optimizer slots are not restored; inference only
+        warnings.filterwarnings("ignore", message="Skipping variable loading for optimizer")
+        model.load_weights(weights)
     return model
 
 

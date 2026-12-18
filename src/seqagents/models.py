@@ -62,7 +62,11 @@ def build_model(
 
 
 def build_text(
-    cell: str = "lstm", l2: float = 0.0, sigmoid: bool = True, maxlen: int = 200
+    cell: str = "lstm",
+    l2: float = 0.0,
+    sigmoid: bool = True,
+    maxlen: int = 200,
+    vocab_size: int = VOCAB_SIZE,
 ) -> keras.Model:
     """Models A1-A3: embedding + recurrent layer, dropout 0.1, binary cross-entropy."""
     return build_model(
@@ -74,6 +78,7 @@ def build_text(
         output_activation="sigmoid" if sigmoid else None,
         loss="binary_crossentropy",
         metrics=["accuracy"],
+        vocab_size=vocab_size,
     )
 
 
