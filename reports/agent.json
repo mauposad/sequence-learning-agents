@@ -1,0 +1,85 @@
+{
+  "meta": {
+    "quick": false,
+    "generated": "2026-12-17",
+    "provider": "google_genai",
+    "model": "gemini-3.8-flash",
+    "temperature": 0
+  },
+  "tool_checks": [
+    {
+      "review": "This movie was was outright terrible",
+      "lab": {
+        "p_positive": 0.1336006373167038,
+        "oov_share": 0.16666666666666666
+      },
+      "fixed": {
+        "p_positive": 0.1336006373167038,
+        "oov_share": 0.16666666666666666
+      }
+    },
+    {
+      "review": "This movie was terrible. Would never watch again",
+      "lab": {
+        "p_positive": 0.43209439516067505,
+        "oov_share": 0.125
+      },
+      "fixed": {
+        "p_positive": 0.18533539772033691,
+        "oov_share": 0.0
+      }
+    },
+    {
+      "review": "This movie was terrible would never watch again",
+      "lab": {
+        "p_positive": 0.18533539772033691,
+        "oov_share": 0.0
+      },
+      "fixed": {
+        "p_positive": 0.18533539772033691,
+        "oov_share": 0.0
+      }
+    },
+    {
+      "review": "Boring, predictable and far too long.",
+      "lab": {
+        "p_positive": 0.23863056302070618,
+        "oov_share": 0.3333333333333333
+      },
+      "fixed": {
+        "p_positive": 0.08641847223043442,
+        "oov_share": 0.0
+      }
+    },
+    {
+      "review": "An absolute delight. Beautifully shot, and the cast is wonderful!",
+      "lab": {
+        "p_positive": 0.736853301525116,
+        "oov_share": 0.3
+      },
+      "fixed": {
+        "p_positive": 0.9842883348464966,
+        "oov_share": 0.0
+      }
+    },
+    {
+      "review": "I expected to hate it, but it won me over.",
+      "lab": {
+        "p_positive": 0.486484169960022,
+        "oov_share": 0.2
+      },
+      "fixed": {
+        "p_positive": 0.5417019128799438,
+        "oov_share": 0.0
+      }
+    }
+  ],
+  "forecast": {
+    "month": "2024-01",
+    "lstm": 104.55430603027344,
+    "arima": 111.12304894317626,
+    "actual": 118.5723
+  },
+  "transcripts": null,
+  "transcripts_skipped": "$GEMINI_API_KEY is not set"
+}

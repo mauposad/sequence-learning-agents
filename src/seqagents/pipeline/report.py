@@ -150,15 +150,18 @@ def derive(r: dict, eda: dict, ag: dict | None) -> dict:
 def replication_rows(r: dict) -> list[dict]:
     """The notebook's headline numbers next to this run's (R², not MSE: see the FRED note)."""
     nb, t, s, sh = r["notebook"], r["text"]["models"], r["series"], r["shuffle"]
+    ts, ss = r["text"]["seeds"], s["seeds"]
     rows = []
     for key in ("rnn", "lstm", "lstm_l2"):
         rows.append({"metric": f"{t[key]['label']}: validation AUC",
                      "notebook": nb["text"]["models"][key]["auc"],
-                     "run": t[key]["val"]["auc"]})  # fmt: skip
+                     "run": t[key]["val"]["auc"],
+                     "seeds": ts.get(key, {}).get("val_auc")})  # fmt: skip
     for key in ("rnn", "lstm", "lstm_l2"):
         rows.append({"metric": f"{t[key]['label']}: validation accuracy",
                      "notebook": nb["text"]["models"][key]["accuracy"],
-                     "run": t[key]["val"]["accuracy"]})  # fmt: skip
+                     "run": t[key]["val"]["accuracy"],
+                     "seeds": ts.get(key, {}).get("val_accuracy")})  # fmt: skip
     rows.append({"metric": "ARIMA: R² after the fitting cut",
                  "notebook": nb["series"]["arima_after_fit_cut"]["r2"],
                  "run": s["arima"]["after_fit_cut"]["r2"]})  # fmt: skip
@@ -167,13 +170,23 @@ def replication_rows(r: dict) -> list[dict]:
         for split in ("val", "test"):
             rows.append({"metric": f"{label}: {'validation' if split == 'val' else 'test'} R²",
                          "notebook": nb["series"]["models"][key][split]["r2"],
-                         "run": m[split]["r2"]})  # fmt: skip
+                         "run": m[split]["r2"],
+                         "seeds": ss.get(key, {}).get(f"{split}_r2")})  # fmt: skip
     rows.append({"metric": "A2 · LSTM: validation AUC, words shuffled",
                  "notebook": nb["shuffle"]["text_lstm_val_auc"]["shuffled"],
-                 "run": sh["text_val_auc"]["lstm"]["shuffled"]})  # fmt: skip
+                 "run": sh["text_val_auc"]["lstm"]["shuffled"],
+                 "seeds": ts.get("lstm", {}).get("val_shuffled_auc")})  # fmt: skip
     rows.append({"metric": "B2 · LSTM: test R², months shuffled",
                  "notebook": nb["shuffle"]["series_lstm_test_r2"]["shuffled"],
-                 "run": sh["series_r2"]["lstm"]["test"]["shuffled"]})  # fmt: skip
+                 "run": sh["series_r2"]["lstm"]["test"]["shuffled"],
+                 "seeds": ss.get("lstm", {}).get("test_shuffled_r2")})  # fmt: skip
+    # "outside" = the notebook's value is beyond this run's seed range by more than the
+    # table's display precision allows (so 0.8664 vs a max of 0.8658 is not flagged)
+    tol = 0.005
+    for row in rows:
+        sd = row.setdefault("seeds", None)
+        has_range = bool(sd and sd.get("min") is not None and len(sd.get("values", [])) > 1)
+        row["outside"] = has_range and not sd["min"] - tol <= row["notebook"] <= sd["max"] + tol
     return rows
 
 

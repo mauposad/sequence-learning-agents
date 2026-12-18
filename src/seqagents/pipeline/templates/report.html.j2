@@ -167,9 +167,9 @@
   {% endif %}
   {% if d.l2_pair %}
   <li><strong>{{ 'L2 neither helps nor hurts: the lab saw seed noise.' if d.l2_pair.within_noise else ('L2 hurts the LSTM.' if d.l2_pair.mean > 0 else 'L2 helps the LSTM.') }}</strong>
-      Across {{ d.l2_pair.n }} paired seeds the LSTM without L2 leads by {{ d.l2_pair.mean | s3 }} AUC (±{{ d.l2_pair.half_width | f3 }}, wins
+      Across {{ d.l2_pair.n }} paired seeds the LSTM without L2 leads by {{ d.l2_pair.mean | s3 }} AUC (±{{ d.l2_pair.half_width | f3 }} at two standard errors, wins
       {{ d.l2_pair.a_wins }} of {{ d.l2_pair.n }}){% if d.l2_range is defined %}; a sweep over {{ t.l2_sweep | length }} strengths spans {{ d.l2_range | f3 }} in mean AUC{% endif %}.
-      The notebook's write-up read its single-seed {{ (nb.text.models.lstm.auc - nb.text.models.lstm_l2.auc) | s3 }} as an effect.</li>
+      The notebook's write-up read its single-seed {{ "%+.4f" | format(nb.text.models.lstm.auc - nb.text.models.lstm_l2.auc) }} as an effect.</li>
   {% endif %}
   <li><strong>{% if d.bow_minus_lstm >= -0.005 %}Word order is not what makes sentiment learnable.{% else %}Word order adds a little on top of word identity.{% endif %}</strong>
       A logistic regression on which words appear in the same 200-token window, with no order at all, reaches {{ d.bow_val_auc | f3 }}
@@ -178,7 +178,7 @@
   <li><strong>{% if not d.any_nn_beats_arima %}No network beat ARIMA{% if not d.any_nn_beats_naive %}, or even last year's value{% endif %}.{% else %}Networks rarely beat ARIMA.{% endif %}</strong>
       {% for k, v in d.nn_beats_arima.items() %}{{ s.models[k].label }} beat ARIMA's test MSE in {{ v }} of {{ d.nn_seeds }} seeds{{ '; ' if not loop.last else '.' }}{% endfor %}
       The seasonal-naive forecast (same month last year) scores R² {{ d.naive_test_r2 | f3 }}
-      {% if not d.any_nn_beats_naive %}and no network seed beats it either{% else %}and {% for k, v in d.nn_beats_naive.items() %}{{ v }}/{{ d.nn_seeds }} {{ s.models[k].label }}{{ ' and ' if not loop.last else '' }}{% endfor %} seeds beat it{% endif %}:
+      {% if not d.any_nn_beats_naive %}and no network seed beats it either{% else %}and {% for k, v in d.nn_beats_naive.items() %}{{ v }}/{{ d.nn_seeds }} {{ s.models[k].label }}{{ ' and ' if not loop.last else '' }}{% endfor %} seeds beat it{% endif %}{{ ':' if not d.any_nn_beats_naive else '.' }}
       {% if not d.any_nn_beats_naive %}with {{ s.sizes.train }} training windows, the networks have not yet learned even the annual cycle that last year's value captures.{% endif %}</li>
   {% if d.rnn_wins_test is defined %}
   <li><strong>{% if 0 < d.rnn_wins_test < d.rnn_lstm_n %}"The simple RNN did better" depends on the seed.{% elif d.rnn_wins_test == d.rnn_lstm_n %}The simple RNN beats the LSTM on the test months in every seed.{% else %}The LSTM beats the simple RNN on the test months in every seed.{% endif %}</strong> The SimpleRNN has the lower test MSE in {{ d.rnn_wins_test }} of {{ d.rnn_lstm_n }} seeds
@@ -248,7 +248,7 @@
   Model A1 has a linear output, but binary cross-entropy expects a probability: Keras clips the raw output into (0, 1) inside the loss, so any
   output beyond that range gets no gradient, and its validation loss climbs every epoch in the notebook ({{ nb.text.val_loss_by_epoch.rnn | first | f2 }} →
   {{ nb.text.val_loss_by_epoch.rnn | last | f2 }}). The extension restores the sigmoid
-  {% if d.sigmoid_pair %}and changes validation AUC by {{ d.sigmoid_pair.mean | s3 }} (seed-paired mean, ±{{ d.sigmoid_pair.half_width | f3 }}){% endif %}.
+  {% if d.sigmoid_pair %}and changes validation AUC by {{ d.sigmoid_pair.mean | s3 }} (seed-paired mean, ±{{ d.sigmoid_pair.half_width | f3 }} at two standard errors){% endif %}.
   Training longer shows where each model peaks{% if d.lstm_best_epoch is defined %}: the LSTM's validation AUC is highest at epoch {{ d.lstm_best_epoch }}
   ({{ d.lstm_long_best_auc | f3 }}) and its validation loss at epoch {{ d.lstm_best_loss_epoch }}{% endif %}.
 </p>
@@ -330,7 +330,7 @@
 {% if d.next.actual is not none %}
 <p>
   The forecast is for {{ d.next.month }}: the LSTM says {{ d.next.lstm | f1 }} and ARIMA {{ d.next.arima | f1 }}; FRED's current vintage reports {{ d.next.actual | f1 }}
-  ({% for k, e in d.next_err.items() %}{{ 'LSTM' if k == 'lstm' else 'ARIMA' }} off by {{ e | s2 }}{{ ', ' if not loop.last else '' }}{% endfor %}).
+  ({% for k, e in d.next_err.items() %}{{ 'LSTM' if k == 'lstm' else 'ARIMA' }} {{ e | abs | f1 }} {{ 'too low' if e < 0 else 'too high' }}{{ ', ' if not loop.last else '' }}{% endfor %}).
   One month is an anecdote, not an evaluation. The notebook's 115.18 is in the older index vintage.
 </p>
 {% endif %}
@@ -371,15 +371,18 @@
 </details>
 
 <h2>6 · Replication check</h2>
-<p>The notebook's recorded outputs next to this run. Differences of a few thousandths are run-to-run noise (see the seed spreads above).
+<p>The notebook's recorded outputs next to this run, with the range this run's seeds cover. A notebook value inside that range is what retraining alone produces.
+  {% set outside = rep_rows | selectattr("outside") | list %}{% if outside %}{{ outside | length }} of {{ rep_rows | selectattr("seeds") | list | length }} notebook values fall outside it
+  ({% for row in outside %}{{ row.metric }}{{ '; ' if not loop.last else '' }}{% endfor %}), so seeds alone do not explain {{ 'that gap' if outside | length == 1 else 'those gaps' }};
+  the software versions and the data vintage differ too.{% else %}Every notebook value with seed repeats falls inside that range.{% endif %}
   Two setup differences: this run maps rare words to the out-of-vocabulary token (the notebook let them overflow the embedding, which a GPU silently zeroes),
   and errors in index units are not compared because FRED rebased the series{% if d.vintage_scale %} (the notebook's index is ≈ {{ d.vintage_scale | f2 }} × today's){% endif %}.</p>
 <div class="card table-wrap">
   <table>
-    <thead><tr><th>Metric</th><th>Notebook</th><th>This run</th><th>Difference</th></tr></thead>
+    <thead><tr><th>Metric</th><th>Notebook</th><th>This run</th><th>Difference</th><th>This run's seed range</th></tr></thead>
     <tbody>
     {% for row in rep_rows %}
-      <tr><td>{{ row.metric }}</td><td>{{ row.notebook | f3 }}</td><td>{{ row.run | f3 }}</td><td>{{ (row.run - row.notebook) | s3 }}</td></tr>
+      <tr><td>{{ row.metric }}</td><td>{{ row.notebook | f3 }}</td><td>{{ row.run | f3 }}</td><td>{{ (row.run - row.notebook) | s3 }}</td><td>{% if row.seeds and row.seeds.min is not none %}{{ row.seeds.min | f3 }} to {{ row.seeds.max | f3 }}{% if row.outside %} <span class="tag">outside</span>{% endif %}{% else %}—{% endif %}</td></tr>
     {% endfor %}
     </tbody>
   </table>

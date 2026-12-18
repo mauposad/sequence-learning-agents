@@ -186,7 +186,7 @@ def autocorrelation(acf: list[float], path: Path) -> Path:
 
 
 def _ext(m: dict) -> str:
-    return "  (ext.)" if m.get("extension") else ""
+    return " (ext.)" if m.get("extension") else ""
 
 
 def text_models(models: dict, bow: dict, seeds: dict, notebook: dict, path: Path) -> Path:
@@ -330,7 +330,7 @@ def series_models(ser: dict, notebook: dict, path: Path) -> Path:
         ax.text(r2, row + 0.3, f"{r2:.3f}", ha="center", va="bottom", fontsize=8)
     ext = {"seasonal_naive"}
     ax.set_yticks(range(len(keys)),
-                  [rows[k]["label"] + ("  (ext.)" if k in ext else "") for k in keys])  # fmt: skip
+                  [rows[k]["label"] + (" (ext.)" if k in ext else "") for k in keys])  # fmt: skip
     ax.set_ylim(-0.6, len(keys) - 0.1)
     ax.grid(axis="y", visible=False)
     ax.set_xlabel("test R² (index units; higher is better)")
@@ -341,13 +341,22 @@ def series_models(ser: dict, notebook: dict, path: Path) -> Path:
 def series_learning_curves(models: dict, path: Path) -> Path:
     """Validation MSE (scaled units, log) per epoch; dot = best epoch."""
     fig, ax = plt.subplots(figsize=(7.8, 3.8))
+    ends = []
     for key, m in models.items():
         v = np.asarray(m["history"]["val_loss"])
         ep = np.arange(1, len(v) + 1)
         ax.plot(ep, v, color=color(key), lw=1.6)
         b = int(np.argmin(v))
         ax.scatter([ep[b]], [v[b]], s=50, color=color(key), edgecolor=SURFACE, lw=1.5, zorder=3)
-        ax.text(ep[-1] * 1.01, v[-1], f"{m['label']}\nbest epoch {b + 1}", va="center", fontsize=8)
+        ends.append((v[-1], len(v), f"{m['label']}\nbest epoch {b + 1}"))
+    # end labels, pushed apart in log space so near-equal final losses don't overlap
+    ends.sort()
+    ys = [float(np.log10(y)) for y, _, _ in ends]
+    for i in range(1, len(ys)):
+        ys[i] = max(ys[i], ys[i - 1] + 0.22)
+    shift = (np.log10([y for y, _, _ in ends]).mean() - np.mean(ys)) if ys else 0.0
+    for (_, n, label), y in zip(ends, ys, strict=True):
+        ax.text(n * 1.01, 10 ** (y + shift), label, va="center", fontsize=8)
     ax.set_yscale("log")
     ax.yaxis.set_major_locator(matplotlib.ticker.LogLocator(subs=(1, 2, 5)))
     ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))

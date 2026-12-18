@@ -140,3 +140,42 @@ def test_report_filters():
     assert f["s3"](-0.0004) == "+0.000" and f["s3"](0.0123) == "+0.012"
     assert f["pct"](None) == "—" and f["pct"](0.123) == "12.3%"
     assert f["sci"](0.0) == "0" and f["sci"](1e-3) == "0.001"
+
+
+def test_replication_flags_values_outside_the_seed_range():
+    from seqagents.pipeline.report import replication_rows
+
+    def seeds(lo, hi):
+        return {"values": [lo, hi], "min": lo, "max": hi}
+
+    metric = {"auc": 0.9, "accuracy": 0.8}
+    r2 = {"r2": 0.8}
+    nb = {
+        "text": {"models": {k: metric for k in ("rnn", "lstm", "lstm_l2")}},
+        "series": {"arima_after_fit_cut": r2,
+                   "models": {k: {"val": r2, "test": r2} for k in ("arima", "rnn", "lstm")}},
+        "shuffle": {"text_lstm_val_auc": {"shuffled": 0.9},
+                    "series_lstm_test_r2": {"shuffled": 0.8}},
+    }  # fmt: skip
+    text_one = {"val_auc": seeds(0.85, 0.95), "val_accuracy": seeds(0.7, 0.797),
+                "val_shuffled_auc": seeds(0.85, 0.95)}  # fmt: skip
+    series_one = {"val_r2": seeds(0.5, 0.6), "test_r2": seeds(0.797, 0.81),
+                  "test_shuffled_r2": seeds(0.5, 0.6)}  # fmt: skip
+    text_seeds = {k: text_one for k in ("rnn", "lstm", "lstm_l2")}
+    series_seeds = {k: series_one for k in ("rnn", "lstm")}
+    r = {
+        "notebook": nb,
+        "text": {"models": {k: {"label": k, "val": metric} for k in ("rnn", "lstm", "lstm_l2")},
+                 "seeds": text_seeds},
+        "series": {"arima": {"after_fit_cut": r2, "val": r2, "test": r2},
+                   "models": {k: {"val": r2, "test": r2} for k in ("rnn", "lstm")},
+                   "seeds": series_seeds},
+        "shuffle": {"text_val_auc": {"lstm": {"shuffled": 0.9}},
+                    "series_r2": {"lstm": {"test": {"shuffled": 0.8}}}},
+    }  # fmt: skip
+    rows = {row["metric"]: row for row in replication_rows(r)}
+    assert not rows["rnn: validation AUC"]["outside"]  # inside the range
+    assert not rows["lstm: validation accuracy"]["outside"]  # 0.003 past the max: tolerated
+    assert rows["B2 · LSTM: validation R²"]["outside"]  # 0.8 vs 0.5-0.6
+    assert not rows["B2 · LSTM: test R²"]["outside"]  # 0.8 vs 0.797-0.81
+    assert not rows["ARIMA: test R²"]["outside"]  # no seeds: never flagged
