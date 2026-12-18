@@ -100,6 +100,11 @@ def test_pipeline_end_to_end(project, monkeypatch):
     assert set(r["shuffle"]["text_val_auc"]) == {"rnn", "lstm", "lstm_l2", "rnn_sigmoid", "bow"}
     assert r["notebook"]["text"]["models"]["lstm"]["auc"] == pytest.approx(0.9377)
 
+    from seqagents.pipeline.figures import FIGURES
+
+    for name in FIGURES:
+        assert (root / "reports" / "figures" / f"{name}.png").stat().st_size > 0
+
     # a second run is served from the cache and reproduces the same numbers
     cli.main(["train", "-c", str(cfg_path), "--quick"])
     again = json.loads((root / "reports" / "results.json").read_text())

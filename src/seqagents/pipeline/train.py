@@ -38,6 +38,7 @@ from ..experiments import (
 )
 from ..metrics import binary_metrics, paired_difference, regression_metrics, summarize
 from ..reference import NOTEBOOK
+from . import figures
 
 log = logging.getLogger("seqagents")
 
@@ -67,6 +68,7 @@ def run(cfg: PipelineConfig, quick: bool = False) -> dict:
     }
     cfg.paths.results_json.parent.mkdir(parents=True, exist_ok=True)
     cfg.paths.results_json.write_text(json.dumps(results, indent=2))
+    figures.render(results, cfg.paths.figures_dir)
     _log_summary(results)
     return results
 

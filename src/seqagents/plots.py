@@ -180,3 +180,181 @@ def autocorrelation(acf: list[float], path: Path) -> Path:
     ax.set_title(f"Month-on-month changes: strongest autocorrelation at lag {top} "
                  f"(r = {acf[top - 1]:.2f})")  # fmt: skip
     return _save(fig, path)
+
+
+# ---- results: text ----------------------------------------------------------------
+
+
+def _ext(m: dict) -> str:
+    return "  (ext.)" if m.get("extension") else ""
+
+
+def text_models(models: dict, bow: dict, seeds: dict, notebook: dict, path: Path) -> Path:
+    """Validation AUC per model: main seed (dot), other seeds (grey), the notebook (ring)."""
+    rows = {**models, "bow": bow}
+    keys = sorted(rows, key=lambda k: rows[k]["val"]["auc"])
+    fig, ax = plt.subplots(figsize=(7.8, 0.62 * len(keys) + 1.4))
+    for row, key in enumerate(keys):
+        auc = rows[key]["val"]["auc"]
+        if key in seeds and len(v := seeds[key]["val_auc"]["values"]) > 1:
+            ax.plot([min(v), max(v)], [row, row], color=GRID, lw=6, solid_capstyle="round")
+            ax.scatter(v, [row] * len(v), s=16, color=MUTED, zorder=3)
+        if key in notebook:
+            ax.scatter([notebook[key]["auc"]], [row], s=120, facecolor="none", edgecolor=TEXT,
+                       linewidth=1.5, zorder=4)  # fmt: skip
+        ax.scatter([auc], [row], s=64, color=color(key), edgecolor=SURFACE, linewidth=1.5,
+                   zorder=5)  # fmt: skip
+        ax.text(auc, row + 0.3, f"{auc:.3f}", ha="center", va="bottom", fontsize=8)
+    ax.set_yticks(range(len(keys)), [rows[k]["label"] + _ext(rows[k]) for k in keys])
+    ax.set_ylim(-0.6, len(keys) - 0.1)
+    ax.grid(axis="y", visible=False)
+    ax.set_xlabel("validation ROC AUC (5,000 held-out training reviews)")
+    ax.set_title("Review sentiment · dot = seed 2027 · grey = other seeds · ring = notebook")
+    return _save(fig, path)
+
+
+def text_learning_curves(long: dict, lab_epochs: int, path: Path) -> Path:
+    """Validation AUC and loss per epoch, side by side (two scales, two panels)."""
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(10, 4.3))
+    for key, run in long.items():
+        h = run["history"]
+        ep = np.arange(1, len(h["val_auc"]) + 1)
+        ls = "--" if key in ("lstm_l2", "rnn_sigmoid") else "-"
+        a1.plot(ep, h["val_auc"], color=color(key), lw=2, ls=ls, label=run["label"])
+        a2.plot(ep, h["val_loss"], color=color(key), lw=2, ls=ls)
+    for ax in (a1, a2):
+        ax.axvline(lab_epochs, color=NEUTRAL, ls=":", lw=1)
+        ax.set_xlabel("epoch")
+        ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(integer=True))
+        ax.text(lab_epochs, 1.0, " lab stopped", transform=ax.get_xaxis_transform(), fontsize=8,
+                color=MUTED, va="bottom")  # fmt: skip
+    a1.set_ylabel("validation AUC")
+    a2.set_ylabel("validation loss (binary cross-entropy)")
+    a1.set_title("Validation AUC by epoch", pad=16)
+    a2.set_title("Validation loss by epoch", pad=16)
+    fig.legend(loc="lower center", ncols=4, fontsize=8, bbox_to_anchor=(0.5, -0.02))
+    fig.subplots_adjust(wspace=0.28, bottom=0.22)
+    return _save(fig, path)
+
+
+def l2_sweep(sweep: list[dict], path: Path) -> Path:
+    """Mean validation AUC +- 1 SD over seeds for each L2 strength (categorical x)."""
+    x = np.arange(len(sweep))
+    mean = np.array([r["val_auc"]["mean"] for r in sweep])
+    sd = np.array([r["val_auc"]["std"] for r in sweep])
+    fig, ax = plt.subplots(figsize=(7.5, 3.6))
+    for i, r in enumerate(sweep):
+        v = r["val_auc"]["values"]
+        ax.scatter([i] * len(v), v, s=14, color=MUTED, zorder=2)
+    ax.errorbar(x, mean, yerr=sd, color=BLUE, lw=2, marker="o", ms=7, capsize=3,
+                markeredgecolor=SURFACE, markeredgewidth=1.5, zorder=3)  # fmt: skip
+    ax.set_xticks(x, ["0 (A2)" if r["l2"] == 0 else f"{r['l2']:g}" + (" (A3)" if r["l2"] == 1e-3
+                      else "") for r in sweep])  # fmt: skip
+    ax.set_xlabel("L2 strength on the LSTM's kernel and recurrent weights")
+    ax.set_ylabel("validation AUC")
+    n = sweep[0]["n"] if sweep else 0
+    ax.set_title(f"L2 sweep: mean ± 1 SD over {n} seed{'s' * (n != 1)} (grey = each seed)")
+    return _save(fig, path)
+
+
+# ---- results: shuffling ---------------------------------------------------------------
+
+
+def shuffle_effect(text: dict, series: dict, path: Path) -> Path:
+    """Original -> shuffled score per model: AUC for reviews, R² for the series (two panels)."""
+    fig, (a1, a2) = plt.subplots(1, 2, figsize=(10, 3.8), gridspec_kw={"width_ratios": [1, 1]})
+
+    def dumbbell(ax, rows, labels, keys):
+        for i, (k, (o, s)) in enumerate(zip(keys, rows, strict=True)):
+            ax.plot([s, o], [i, i], color=GRID, lw=3, zorder=1)
+            ax.scatter([o], [i], s=60, color=color(k), edgecolor=SURFACE, lw=1.5, zorder=3)
+            ax.scatter([s], [i], s=60, facecolor=SURFACE, edgecolor=color(k), lw=2, zorder=3)
+            ax.text(min(o, s), i + 0.22, f"{o:.3f} → {s:.3f}", fontsize=8, va="bottom")
+        ax.set_yticks(range(len(keys)), labels)
+        ax.set_ylim(-0.6, len(keys) - 0.3)
+        ax.grid(axis="y", visible=False)
+
+    tk = sorted(text, key=lambda k: text[k]["original"])
+    dumbbell(a1, [(text[k]["original"], text[k]["shuffled"]) for k in tk],
+             [text[k].get("label", k) for k in tk], tk)  # fmt: skip
+    a1.set_xlabel("validation AUC (filled = original order, hollow = shuffled)")
+    a1.set_title("Reviews: words shuffled")
+    sk = list(series)
+    dumbbell(a2, [(series[k]["test"]["original"], series[k]["test"]["shuffled"]) for k in sk],
+             [series[k].get("label", k) for k in sk], sk)  # fmt: skip
+    a2.axvline(0, color=MUTED, lw=1)
+    a2.set_xlabel("test R² (filled = original order, hollow = shuffled)")
+    a2.set_title("Electricity: the 12 months shuffled")
+    fig.subplots_adjust(wspace=0.75)
+    return _save(fig, path)
+
+
+# ---- results: series ------------------------------------------------------------------
+
+
+def series_forecasts(fc: dict, labels: dict, path: Path) -> Path:
+    """Test-period actuals and one-step forecasts (index units)."""
+    dates = np.array(fc["dates"], dtype="datetime64[M]")
+    fig, ax = plt.subplots(figsize=(10, 4.2))
+    ax.plot(dates, fc["actual"], color=TEXT, lw=2.2, label="Actual")
+    for key in ("arima", "rnn", "lstm"):
+        if key in fc:
+            ax.plot(dates, fc[key], color=color(key), lw=1.6, label=labels.get(key, key))
+    ax.legend(loc="upper left", ncols=4, fontsize=8)
+    ax.set_ylabel("index (FRED IPG2211A2N)")
+    ax.set_title(f"One-month-ahead forecasts on the test period ({fc['dates'][0]} to "
+                 f"{fc['dates'][-1]})", pad=10)  # fmt: skip
+    ax.grid(axis="x", visible=False)
+    return _save(fig, path)
+
+
+def series_models(ser: dict, notebook: dict, path: Path) -> Path:
+    """Test R² per model: seed 2027 (dot), other seeds (grey), the notebook (ring)."""
+    rows = {
+        "arima": ser["arima"],
+        "seasonal_naive": ser["baselines"]["seasonal_naive"],
+        **ser["models"],
+    }
+    keys = sorted(rows, key=lambda k: rows[k]["test"]["r2"])
+    fig, ax = plt.subplots(figsize=(7.8, 0.62 * len(keys) + 1.4))
+    for row, key in enumerate(keys):
+        r2 = rows[key]["test"]["r2"]
+        if key in ser["seeds"] and len(v := ser["seeds"][key]["test_r2"]["values"]) > 1:
+            ax.plot([min(v), max(v)], [row, row], color=GRID, lw=6, solid_capstyle="round")
+            ax.scatter(v, [row] * len(v), s=16, color=MUTED, zorder=3)
+        if key in notebook:
+            ax.scatter([notebook[key]["test"]["r2"]], [row], s=120, facecolor="none",
+                       edgecolor=TEXT, linewidth=1.5, zorder=4)  # fmt: skip
+        ax.scatter([r2], [row], s=64, color=color(key), edgecolor=SURFACE, linewidth=1.5,
+                   zorder=5)  # fmt: skip
+        ax.text(r2, row + 0.3, f"{r2:.3f}", ha="center", va="bottom", fontsize=8)
+    ext = {"seasonal_naive"}
+    ax.set_yticks(range(len(keys)),
+                  [rows[k]["label"] + ("  (ext.)" if k in ext else "") for k in keys])  # fmt: skip
+    ax.set_ylim(-0.6, len(keys) - 0.1)
+    ax.grid(axis="y", visible=False)
+    ax.set_xlabel("test R² (index units; higher is better)")
+    ax.set_title("Electricity forecasts · dot = seed 2027 · grey = other seeds · ring = notebook")
+    return _save(fig, path)
+
+
+def series_learning_curves(models: dict, path: Path) -> Path:
+    """Validation MSE (scaled units, log) per epoch; dot = best epoch."""
+    fig, ax = plt.subplots(figsize=(7.8, 3.8))
+    for key, m in models.items():
+        v = np.asarray(m["history"]["val_loss"])
+        ep = np.arange(1, len(v) + 1)
+        ax.plot(ep, v, color=color(key), lw=1.6)
+        b = int(np.argmin(v))
+        ax.scatter([ep[b]], [v[b]], s=50, color=color(key), edgecolor=SURFACE, lw=1.5, zorder=3)
+        ax.text(ep[-1] * 1.01, v[-1], f"{m['label']}\nbest epoch {b + 1}", va="center", fontsize=8)
+    ax.set_yscale("log")
+    ax.yaxis.set_major_locator(matplotlib.ticker.LogLocator(subs=(1, 2, 5)))
+    ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
+    ax.yaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
+    ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(integer=True))
+    ax.set_xlabel("epoch")
+    ax.set_ylabel("validation MSE (scaled 0-1 units, log)")
+    ax.set_title("Electricity networks: validation error by epoch (dot = lowest)")
+    fig.subplots_adjust(right=0.8)
+    return _save(fig, path)
