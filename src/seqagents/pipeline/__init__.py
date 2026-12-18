@@ -3,6 +3,7 @@
 ingest  -> data/raw/imdb.npz, data/raw/imdb_word_index.json
 eda     -> reports/eda.json, reports/figures/eda/*.png
 train   -> reports/results.json, reports/figures/*.png (fits cached in models/cache)
+report  -> docs/index.html (+ docs/assets/*.png)
 agent   -> reports/agent.json (optional: LangChain agent over the cached models)
 """
 
@@ -13,7 +14,7 @@ import time
 from collections.abc import Callable
 
 from ..config import PipelineConfig
-from . import agent, eda, ingest, train
+from . import agent, eda, ingest, report, train
 
 log = logging.getLogger("seqagents")
 
@@ -21,6 +22,7 @@ STAGES: dict[str, Callable[..., object]] = {
     "ingest": ingest.run,
     "eda": eda.run,
     "train": train.run,
+    "report": report.run,
 }
 
 #: stages that only run when named explicitly (optional dependencies)

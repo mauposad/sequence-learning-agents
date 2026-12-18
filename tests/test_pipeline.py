@@ -114,6 +114,13 @@ def test_pipeline_end_to_end(project, monkeypatch):
     assert ag["forecast"]["lstm"] == pytest.approx(s["next_month"]["lstm"], rel=1e-4)
     assert all(0 <= row["fixed"]["p_positive"] <= 1 for row in ag["tool_checks"])
 
+    cli.main(["report", "-c", str(cfg_path)])
+    html = (root / "docs" / "index.html").read_text()
+    assert "Key findings" in html and "report-data" in html and "Replication check" in html
+    assert (root / "docs" / ".nojekyll").exists()
+    assert (root / "docs" / "assets" / "series_overview.png").exists()
+    assert "{{" not in html and "{%" not in html
+
     # a second run is served from the cache and reproduces the same numbers
     cli.main(["train", "-c", str(cfg_path), "--quick"])
     again = json.loads((root / "reports" / "results.json").read_text())
@@ -124,3 +131,12 @@ def test_pipeline_end_to_end(project, monkeypatch):
 def test_cli_rejects_unknown_stage():
     with pytest.raises(SystemExit):
         cli.main(["deploy"])
+
+
+def test_report_filters():
+    from seqagents.pipeline.report import make_env
+
+    f = make_env().filters
+    assert f["s3"](-0.0004) == "+0.000" and f["s3"](0.0123) == "+0.012"
+    assert f["pct"](None) == "—" and f["pct"](0.123) == "12.3%"
+    assert f["sci"](0.0) == "0" and f["sci"](1e-3) == "0.001"
