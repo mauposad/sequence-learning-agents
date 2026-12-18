@@ -1,6 +1,7 @@
 """The study as a sequence of stages, each reading the previous stage's artifacts.
 
 ingest  -> data/raw/imdb.npz, data/raw/imdb_word_index.json
+eda     -> reports/eda.json, reports/figures/eda/*.png
 train   -> reports/results.json (fits cached in models/cache)
 """
 
@@ -11,12 +12,13 @@ import time
 from collections.abc import Callable
 
 from ..config import PipelineConfig
-from . import ingest, train
+from . import eda, ingest, train
 
 log = logging.getLogger("seqagents")
 
 STAGES: dict[str, Callable[..., object]] = {
     "ingest": ingest.run,
+    "eda": eda.run,
     "train": train.run,
 }
 

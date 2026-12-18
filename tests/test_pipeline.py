@@ -62,7 +62,15 @@ def project(tmp_path, imdb_npz, series_csv, word_index):
 def test_pipeline_end_to_end(project, monkeypatch):
     root, cfg_path = project
     monkeypatch.setattr("seqagents.cli.load_config", lambda p: load_config(p, root=root))
-    cli.main(["ingest", "train", "-c", str(cfg_path), "--quick"])
+    cli.main(["ingest", "eda", "train", "-c", str(cfg_path), "--quick"])
+
+    eda = json.loads((root / "reports" / "eda.json").read_text())
+    assert eda["text"]["n_train_reviews"] == 60 and eda["text"]["positive_share_train"] == 0.5
+    assert 0 <= eda["text"]["oov_token_share"] <= 1
+    assert len(eda["series"]["seasonal_profile_pct"]) == 12 and len(eda["series"]["acf_diff"]) == 24
+    for name in ("review_lengths", "vocab_coverage", "polar_words", "series_overview",
+                 "seasonal_profile", "autocorrelation"):  # fmt: skip
+        assert (root / "reports" / "figures" / "eda" / f"{name}.png").stat().st_size > 0
 
     r = json.loads((root / "reports" / "results.json").read_text())
     assert r["meta"]["quick"] is True and r["meta"]["n_text_train"] == 40
